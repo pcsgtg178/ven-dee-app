@@ -267,7 +267,7 @@ export default function MedicationsPage() {
               <h1 className="text-lg font-extrabold tracking-tight text-ds-text flex items-center gap-1.5">
                 <span>รายการตัวยา</span>
                 <span className="rounded-full bg-ds-surface-variant px-2 py-0.5 text-xs font-bold text-ds-text-secondary border border-ds-border/60">
-                  {medications.length} รายการ
+                  {filteredMeds.length} รายการ
                 </span>
               </h1>
             </div>

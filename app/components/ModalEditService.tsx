@@ -84,6 +84,7 @@ export default function ModalEditService({
 
   if (!isOpen || !service) return null;
 
+  const preserveSnapshot = Boolean(service.stockConsumed && service.status === "completed");
   const isRetroactiveEdit = isDateInPast(service.date) || isDateInPast(serviceDate);
   const minServiceDate = getEarliestServiceGracePeriodDate();
 
@@ -96,7 +97,7 @@ export default function ModalEditService({
       return;
     }
 
-    const usageLines = buildUsageLines(usageRows, masterMeds);
+    const usageLines = buildUsageLines(usageRows, masterMeds, { preserveSnapshot });
     const usageNames = usageLines.map((l) => l.name);
 
     setIsSubmitting(true);
@@ -233,6 +234,7 @@ export default function ModalEditService({
             masterMeds={masterMeds}
             onOpenManager={() => setOpenMedManagerModal(true)}
             legacyNames={service.medications}
+            preserveSnapshot={preserveSnapshot}
           />
 
           {/* Service Note */}

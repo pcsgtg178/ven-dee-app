@@ -38,9 +38,10 @@ export default function ModalMedicationManager({
   const [name, setName] = useState("");
   const [category, setCategory] = useState<MedicationCategory>("other");
   const [categoryFilter, setCategoryFilter] = useState<"all" | MedicationCategory>("all");
-  const [size, setSize] = useState("");
-  const [price, setPrice] = useState("");
   const [unit, setUnit] = useState("ยูนิต");
+  const [packUnit, setPackUnit] = useState("ขวด");
+  const [packSize, setPackSize] = useState("1");
+  const [refCostThb, setRefCostThb] = useState("");
   const [description, setDescription] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
   const [showForm, setShowForm] = useState(false);
@@ -82,9 +83,10 @@ export default function ModalMedicationManager({
     setEditingMedId(null);
     setName("");
     setCategory("other");
-    setSize("");
-    setPrice("");
     setUnit("ยูนิต");
+    setPackUnit("ขวด");
+    setPackSize("1");
+    setRefCostThb("");
     setDescription("");
     setErrorMsg("");
   };
@@ -98,9 +100,12 @@ export default function ModalMedicationManager({
     setEditingMedId(med.id);
     setName(med.name);
     setCategory(resolveMedicationCategory(med.name, med.category));
-    setSize(med.size || "");
-    setPrice(med.price !== undefined ? String(med.price) : "");
     setUnit(med.unit || "ยูนิต");
+    setPackUnit(med.packUnit || "ขวด");
+    setPackSize(String(med.packSize ?? (Number(med.size) || 1)));
+    setRefCostThb(
+      med.refCostPerPackSatang && med.refCostPerPackSatang > 0 ? String(med.refCostPerPackSatang / 100) : ""
+    );
     setDescription(med.description || med.note || "");
     setErrorMsg("");
     setShowForm(true);
@@ -117,13 +122,16 @@ export default function ModalMedicationManager({
     setErrorMsg("");
 
     try {
+      const parsedPackSize = Math.max(1, Number(packSize) || 1);
       await saveMedication({
         id: editingMedId || undefined,
         name: name.trim(),
         category,
-        size: size.trim() || undefined,
-        price: price.trim() || undefined,
+        size: String(parsedPackSize),
         unit: unit.trim() || undefined,
+        packSize: parsedPackSize,
+        packUnit: packUnit.trim() || "ขวด",
+        refCostPerPackSatang: refCostThb !== "" ? Math.round(Math.max(0, Number(refCostThb) || 0) * 100) : 0,
         description: description.trim() || undefined,
         note: description.trim() || undefined,
       });
@@ -152,6 +160,7 @@ export default function ModalMedicationManager({
   const filteredMeds = medications
     .filter(
       (m) =>
+        !m.isArchived &&
         m.name.toLowerCase().includes(searchQuery.toLowerCase()) &&
         (categoryFilter === "all" || resolveMedicationCategory(m.name, m.category) === categoryFilter)
     )
@@ -241,71 +250,64 @@ export default function ModalMedicationManager({
                 />
               </div>
 
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 gap-2">
                 <div>
                   <label className="block text-xs font-semibold text-ds-text-secondary mb-1">
-                    ขนาด
+                    หน่วยที่ใช้กับลูกค้า
                   </label>
                   <input
                     type="text"
-                    value={size}
-                    onChange={(e) => setSize(e.target.value)}
-                    placeholder="เช่น 100, 50"
+                    value={unit}
+                    onChange={(e) => setUnit(e.target.value)}
+                    placeholder="เช่น ยูนิต, เข็ม"
                     className="w-full rounded-xl border border-ds-border bg-ds-surface-elevated p-2.5 text-xs text-ds-text placeholder:text-ds-text-tertiary focus:border-ds-primary focus:outline-none"
                   />
                 </div>
-
                 <div>
                   <label className="block text-xs font-semibold text-ds-text-secondary mb-1">
-                    หน่วย
+                    หน่วยที่ซื้อ / รับเข้า
                   </label>
-                  <div className="relative">
-                    <input
-                      type="text"
-                      value={unit}
-                      onChange={(e) => setUnit(e.target.value)}
-                      placeholder="เช่น ยูนิต"
-                      className="w-full rounded-xl border border-ds-border bg-ds-surface-elevated p-2.5 text-xs text-ds-text placeholder:text-ds-text-tertiary focus:border-ds-primary focus:outline-none"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-ds-text-secondary mb-1">
-                    ราคา (บาท)
-                  </label>
-                  <div className="relative">
-                    <input
-                      type="number"
-                      value={price}
-                      onChange={(e) => setPrice(e.target.value)}
-                      placeholder="เช่น 2500"
-                      className="w-full rounded-xl border border-ds-border bg-ds-surface-elevated pl-6 pr-2 py-2.5 text-xs text-ds-text placeholder:text-ds-text-tertiary focus:border-ds-primary focus:outline-none"
-                    />
-                    <DollarSign className="absolute left-2 top-3 h-3 w-3 text-ds-icon-secondary" />
-                  </div>
+                  <input
+                    type="text"
+                    value={packUnit}
+                    onChange={(e) => setPackUnit(e.target.value)}
+                    placeholder="เช่น ขวด, กล่อง"
+                    className="w-full rounded-xl border border-ds-border bg-ds-surface-elevated p-2.5 text-xs text-ds-text placeholder:text-ds-text-tertiary focus:border-ds-primary focus:outline-none"
+                  />
                 </div>
               </div>
 
-              {/* Unit preset buttons */}
-              <div className="flex flex-wrap gap-1.5 items-center">
-                <span className="text-[11px] text-ds-text-secondary">หน่วยแนะนำ:</span>
-                {["ยูนิต", "เข็ม", "ขวด", "ชุด", "แผง", "cc"].map((u) => (
-                  <button
-                    key={u}
-                    type="button"
-                    onClick={() => setUnit(u)}
-                    className={`rounded-lg px-2 py-0.5 text-[11px] font-medium transition-all cursor-pointer ${
-                      unit === u
-                        ? "bg-ds-primary text-ds-on-primary"
-                        : "bg-ds-surface-variant text-ds-text-secondary hover:text-ds-text"
-                    }`}
-                  >
-                    {u}
-                  </button>
-                ))}
+              <div className="flex items-center gap-2 text-xs font-semibold text-ds-text">
+                <span className="shrink-0">1 {packUnit || "ขวด"} =</span>
+                <input
+                  type="number"
+                  step="any"
+                  min="1"
+                  value={packSize}
+                  onChange={(e) => setPackSize(e.target.value)}
+                  aria-label="ขนาดบรรจุ"
+                  className="w-24 rounded-xl border border-ds-border bg-ds-surface-elevated px-2.5 py-2 text-xs text-ds-text focus:border-ds-primary focus:outline-none"
+                />
+                <span className="shrink-0">{unit || "ยูนิต"}</span>
               </div>
 
+              <div>
+                <label className="block text-xs font-semibold text-ds-text-secondary mb-1">
+                  ต้นทุนอ้างอิง ต่อ{packUnit || "ขวด"} (บาท)
+                </label>
+                <div className="relative">
+                  <input
+                    type="number"
+                    step="any"
+                    min="0"
+                    value={refCostThb}
+                    onChange={(e) => setRefCostThb(e.target.value)}
+                    placeholder="เช่น 950"
+                    className="w-full rounded-xl border border-ds-border bg-ds-surface-elevated pl-6 pr-2 py-2.5 text-xs text-ds-text placeholder:text-ds-text-tertiary focus:border-ds-primary focus:outline-none"
+                  />
+                  <DollarSign className="absolute left-2 top-3 h-3 w-3 text-ds-icon-secondary" />
+                </div>
+              </div>
               <div>
                 <label className="block text-xs font-semibold text-ds-text-secondary mb-1">
                   หมวดหมู่
@@ -421,17 +423,18 @@ export default function ModalMedicationManager({
                         <span className="font-bold text-xs text-ds-text truncate">
                           {med.name}
                         </span>
-                        {med.size && (
-                          <span className="rounded-md bg-ds-surface-variant px-1.5 py-0.5 text-[10px] font-semibold text-ds-text-secondary">
-                            {med.size} {med.unit || ""}
-                          </span>
-                        )}
+                        <span className="rounded-md bg-ds-surface-variant px-1.5 py-0.5 text-[10px] font-semibold text-ds-text-secondary">
+                          1 {med.packUnit || "ขวด"} = {med.packSize ?? (Number(med.size) || 1)} {med.unit || ""}
+                        </span>
                         <span className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${MEDICATION_CATEGORY_CONFIG[resolveMedicationCategory(med.name, med.category)].badge}`}>
                           {MEDICATION_CATEGORY_CONFIG[resolveMedicationCategory(med.name, med.category)].label}
                         </span>
                       </div>
                       <div className="text-[11px] text-ds-text-secondary">
-                        {med.price ? `฿${Number(med.price).toLocaleString()}` : "ไม่ระบุราคา"} {med.unit && !med.size ? `/ ${med.unit}` : ""}
+                        {med.refCostPerPackSatang && med.refCostPerPackSatang > 0
+                          ? `ต้นทุน ฿${(med.refCostPerPackSatang / 100).toLocaleString()}/${med.packUnit || "ขวด"}`
+                          : "ยังไม่ระบุต้นทุน"}
+                        {` · คงเหลือ ${(med.stockOnHand ?? 0).toLocaleString()} ${med.unit || ""}`}
                         {(med.description || med.note) && (
                           <span className="text-ds-text-tertiary"> • {med.description || med.note}</span>
                         )}

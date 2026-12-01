@@ -68,6 +68,7 @@ import {
 } from "./dateUtils";
 import { repairLocalSwapInconsistencies, upgradeShiftsToV3 } from "./swapRepair";
 import { isShiftTransferrable, validateShiftTransferrable, isShiftSellable, validateShiftSellable } from "./shiftTransfer";
+import { isInvalidUnitLabel } from "./stock";
 import { isDbSyncDisabled } from "./dbSyncConfig";
 
 export {
@@ -423,19 +424,44 @@ export function getStockLayers(medId?: string): StockLayer[] {
   }
 }
 
-export function updateLocalMedicationStock(medId: string, stockOnHand: number): void {
+export function updateLocalMedicationStock(
+  medId: string,
+  stockOnHand: number,
+  refCostPerPackSatang?: number
+): void {
   if (typeof window === "undefined") return;
   try {
     const meds = getMedications();
     const idx = meds.findIndex((m) => m.id === medId);
     if (idx >= 0) {
-      meds[idx] = { ...meds[idx], stockOnHand };
+      meds[idx] = {
+        ...meds[idx],
+        stockOnHand,
+        ...(refCostPerPackSatang !== undefined ? { refCostPerPackSatang } : {}),
+      };
       localStorage.setItem(STORAGE_KEYS.MEDICATIONS, JSON.stringify(meds));
       triggerSync();
     }
   } catch {
     // ignore storage errors
   }
+  // Refresh FIFO layer cache in the background so cost previews stay accurate
+  void syncStockLayersFromApi();
+}
+
+export async function syncStockLayersFromApi(): Promise<StockLayer[]> {
+  if (typeof window === "undefined" || isDbSyncDisabled()) return getStockLayers();
+  try {
+    const res = await getStockLayersAction();
+    if (res.success && Array.isArray(res.data)) {
+      localStorage.setItem(STORAGE_KEYS.STOCK_LAYERS, JSON.stringify(res.data));
+      triggerSync();
+      return res.data;
+    }
+  } catch {
+    // offline: keep cache
+  }
+  return getStockLayers();
 }
 
 export async function syncAllDataFromApi(): Promise<{
@@ -1766,7 +1792,12 @@ export async function saveService(
   // Medication usage lines: auto-calc line cost; total cost = Σ line cost (DOMAIN_RULES §3.1.3)
   const usages: MedicationUsageLine[] = (service.medicationUsages || [])
     .filter((u) => u.quantity > 0)
-    .map((u) => ({ ...u, lineCostSatang: calculateMedicationLineCostSatang(u.quantity, u.unitCostSatang) }));
+    .map((u) => ({
+      ...u,
+      lineCostSatang: Number.isFinite(u.lineCostSatang)
+        ? Math.round(u.lineCostSatang as number)
+        : calculateMedicationLineCostSatang(u.quantity, u.unitCostSatang),
+    }));
   const usageCostSatang = usages.length > 0 ? calculateMedicationCostSatang(usages) : undefined;
   // Legacy records (no usage lines) keep their manually-entered cost; records that had usages reset to 0 when cleared.
   const legacyMedicationCostThb =
@@ -2059,6 +2090,7 @@ export async function syncMedicationsFromApi(): Promise<{
     const res = await getMedicationsAction();
     if (res.success && Array.isArray(res.data)) {
       isOnline = true;
+      await syncStockLayersFromApi();
       if (res.data.length > 0) {
         const remoteMeds = res.data;
         const remoteIds = new Set(remoteMeds.map((m) => m.id));
@@ -2109,6 +2141,15 @@ export async function saveMedication(
   const id = med.id || `med-${Date.now()}`;
   const priceVal = med.price !== undefined ? String(med.price) : undefined;
 
+  if (isInvalidUnitLabel(med.unit) || isInvalidUnitLabel(med.packUnit)) {
+    throw new Error("หน่วยนับต้องเป็นข้อความ เช่น ขวด, เข็ม, ยูนิต (ห้ามเป็นตัวเลขล้วน)");
+  }
+  const normName = med.name.trim().toLowerCase();
+  const dup = current.find((m) => m.id !== med.id && !m.isArchived && m.name.trim().toLowerCase() === normName);
+  if (dup) {
+    throw new Error(`มีตัวยาชื่อ "${dup.name}" อยู่ในคลังแล้ว กรุณาแก้ไขจากรายการเดิมแทนการสร้างใหม่`);
+  }
+
   let remoteMed: Medications | null = null;
   const isDbId = med.id && !med.id.startsWith("med-");
 
@@ -2124,6 +2165,7 @@ export async function saveMedication(
           packSize: med.packSize,
           packUnit: med.packUnit,
           refCostPerPackSatang: med.refCostPerPackSatang,
+          reorderPointPacks: med.reorderPointPacks,
           isArchived: med.isArchived,
           description: med.description || med.note,
         });

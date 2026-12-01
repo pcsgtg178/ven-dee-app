@@ -251,20 +251,18 @@ export function thbToSatang(thb: number): number {
  * calculateUnitCostSatang supports optional refCostPerPackSatang fallback when price is not used.
  */
 export function calculateUnitCostSatang(
-  price?: string | number,
+  _legacyPrice?: string | number,
   size?: string | number,
   refCostPerPackSatang?: number
 ): number {
+  // Legacy selling price is NOT a cost (DOMAIN_RULES §3.1 / Phase 14 D12): only the reference pack cost counts.
   const sizeNum = parseFloat(String(size ?? ""));
   const divisor = Number.isFinite(sizeNum) && sizeNum > 0 ? sizeNum : 1;
 
   if (typeof refCostPerPackSatang === "number" && Number.isFinite(refCostPerPackSatang) && refCostPerPackSatang > 0) {
     return Math.round(refCostPerPackSatang / divisor);
   }
-
-  const priceThb = Number(price);
-  if (!Number.isFinite(priceThb) || priceThb <= 0) return 0;
-  return (priceThb * 100) / divisor;
+  return 0;
 }
 
 export function calculateMedicationLineCostSatang(quantity: number, unitCostSatang: number): number {

@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { X, PackagePlus } from "lucide-react";
 import type { Medications } from "../../types/vendee";
-import { receiveStockAction } from "../actions/stockActions";
+import { receiveStockAction, getStockMovementsAction } from "../actions/stockActions";
 import { unwrap } from "../../lib/actionHelper";
 import { packsToUnits, isPackSizeUnset, resolveReceiveOccurredAt } from "../../lib/stock";
 import { getTodayDateStringBangkok } from "../../lib/dateUtils";
@@ -24,6 +24,8 @@ export default function ModalStockReceive({ isOpen, medication, onClose, onSucce
   const [note, setNote] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [sameDayReceives, setSameDayReceives] = useState<Array<{ packs: number | null; occurredAt: string }>>([]);
+  const [confirmDuplicate, setConfirmDuplicate] = useState(false);
 
   const resetForm = () => {
     setPacks("");
@@ -32,6 +34,7 @@ export default function ModalStockReceive({ isOpen, medication, onClose, onSucce
     setDate(getTodayDateStringBangkok());
     setNote("");
     setErrorMsg("");
+    setConfirmDuplicate(false);
   };
 
   useEffect(() => {
@@ -39,6 +42,32 @@ export default function ModalStockReceive({ isOpen, medication, onClose, onSucce
       resetForm();
     }
   }, [isOpen, medication?.id]);
+
+  // Load same-day receive movements to warn about accidental duplicates
+  useEffect(() => {
+    if (!isOpen || !medication || !date) {
+      setSameDayReceives([]);
+      return;
+    }
+    let cancelled = false;
+    getStockMovementsAction(medication.id, {
+      from: `${date}T00:00:00+07:00`,
+      to: `${date}T23:59:59+07:00`,
+      limit: 100,
+    })
+      .then((res) => {
+        if (cancelled || !res.success) return;
+        setSameDayReceives(
+          res.data
+            .filter((m) => m.type === "receive" && !m.reversed)
+            .map((m) => ({ packs: m.packs ?? null, occurredAt: m.occurredAt }))
+        );
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, medication, date]);
 
   if (!isOpen || !medication) return null;
 
@@ -52,6 +81,9 @@ export default function ModalStockReceive({ isOpen, medication, onClose, onSucce
   const unitCostThb = packSize > 0 ? packCostNum / packSize : 0;
   const totalCostThb = packsNum * packCostNum;
   const packSizeUnset = isPackSizeUnset(medication);
+  const currentOnHand = Number(medication.stockOnHand ?? 0);
+  const newOnHand = currentOnHand + totalUnits;
+  const duplicateReceive = packsNum > 0 ? sameDayReceives.find((r) => Number(r.packs) === packsNum) : undefined;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -62,6 +94,12 @@ export default function ModalStockReceive({ isOpen, medication, onClose, onSucce
     }
     if (packCostThb === "" || packCostNum < 0) {
       setErrorMsg("กรุณาระบุราคาต่อแพ็ค/ขวด (0 ขึ้นไป)");
+      return;
+    }
+
+    if (duplicateReceive && !confirmDuplicate) {
+      setErrorMsg("พบรายการรับเข้าจำนวนเท่ากันในวันเดียวกัน กรุณากดยืนยันอีกครั้งหากต้องการรับเข้าซ้ำจริง");
+      setConfirmDuplicate(true);
       return;
     }
 
@@ -78,7 +116,7 @@ export default function ModalStockReceive({ isOpen, medication, onClose, onSucce
           note: note.trim() || undefined,
         })
       );
-      updateLocalMedicationStock(medication.id, res.stockOnHand);
+      updateLocalMedicationStock(medication.id, res.stockOnHand, Math.round(packCostNum * 100));
       resetForm();
       onSuccess(`รับเข้า ${medication.name} +${totalUnits.toLocaleString()} ${unit} เรียบร้อย`);
       onClose();
@@ -175,6 +213,36 @@ export default function ModalStockReceive({ isOpen, medication, onClose, onSucce
                   {unitCostThb.toLocaleString("th-TH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}/{unit}
                 </div>
               )}
+            </div>
+          )}
+
+          {packsNum > 0 && (
+            <div
+              className={`rounded-xl border px-3 py-2 text-xs font-semibold ${
+                currentOnHand < 0
+                  ? "border-ds-warning/40 bg-ds-warning-container text-ds-warning"
+                  : "border-ds-border bg-ds-surface text-ds-text"
+              }`}
+            >
+              คงเหลือเดิม {currentOnHand.toLocaleString()} {unit} → รับเข้า +{totalUnits.toLocaleString()} {unit} → คงเหลือใหม่{" "}
+              <strong>{newOnHand.toLocaleString()} {unit}</strong>
+              {currentOnHand < 0 && (
+                <div className="mt-0.5 font-medium">
+                  ยอดเดิมติดลบ ระบบจะนำยอดรับเข้าไปหักส่วนที่ติดลบก่อน
+                </div>
+              )}
+            </div>
+          )}
+
+          {duplicateReceive && (
+            <div className="rounded-xl bg-ds-warning-container px-3 py-2 text-xs font-semibold text-ds-warning">
+              ⚠️ วันนี้มีรับเข้า {packsNum.toLocaleString()} {packUnit} ไปแล้ว (เวลา{" "}
+              {new Date(duplicateReceive.occurredAt).toLocaleTimeString("th-TH", {
+                timeZone: "Asia/Bangkok",
+                hour: "2-digit",
+                minute: "2-digit",
+              })}{" "}
+              น.) — ตรวจสอบก่อนบันทึกซ้ำ
             </div>
           )}
 

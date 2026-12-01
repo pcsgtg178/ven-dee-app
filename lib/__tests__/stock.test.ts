@@ -136,3 +136,46 @@ test("resolveReceiveOccurredAt uses real timestamp for today (Bangkok) and 09:00
   assert.equal(resolveReceiveOccurredAt("", now), "2026-11-16T12:35:00.000Z");
   assert.equal(resolveReceiveOccurredAt("2026-11-15", now), "2026-11-15T09:00:00+07:00");
 });
+
+test("calculateUnitCostSatang ignores legacy selling price and uses reference pack cost only", async () => {
+  const { calculateUnitCostSatang } = await import("../conflictEngine.ts");
+  assert.equal(calculateUnitCostSatang(950, 5, undefined), 0);
+  assert.equal(calculateUnitCostSatang(1890, 200, 185000), 925);
+  assert.equal(calculateUnitCostSatang(undefined, 1, 95000), 95000);
+});
+
+test("isInvalidUnitLabel flags numeric-only labels", async () => {
+  const { isInvalidUnitLabel } = await import("../stock.ts");
+  assert.equal(isInvalidUnitLabel("1"), true);
+  assert.equal(isInvalidUnitLabel("200"), true);
+  assert.equal(isInvalidUnitLabel("ขวด"), false);
+  assert.equal(isInvalidUnitLabel(""), false);
+});
+
+test("estimateServiceUsageCosts consumes layers sequentially and falls back to ref cost", async () => {
+  const { estimateServiceUsageCosts } = await import("../stock.ts");
+  const layers: StockLayer[] = [
+    { id: "a", medicationId: "m1", receivedAt: "2026-11-01T00:00:00Z", qtyReceived: 1, qtyRemaining: 1, unitCostSatang: 20000 },
+    { id: "b", medicationId: "m1", receivedAt: "2026-11-02T00:00:00Z", qtyReceived: 5, qtyRemaining: 5, unitCostSatang: 5000 },
+  ];
+  const meds = [
+    { id: "m1", packSize: 1, size: "1", refCostPerPackSatang: 5000 },
+    { id: "m2", packSize: 10, size: "10", refCostPerPackSatang: 26000 },
+  ];
+  // same med twice: first row takes the 200 THB layer, second row draws from the next layer
+  const r = estimateServiceUsageCosts(
+    [
+      { medicationId: "m1", quantity: 1 },
+      { medicationId: "m1", quantity: 1 },
+      { medicationId: "m2", quantity: 1 },
+    ],
+    meds,
+    layers
+  );
+  assert.equal(r.lines[0].lineCostSatang, 20000);
+  assert.equal(r.lines[1].lineCostSatang, 5000);
+  // m2 has no layers -> ref cost 26000/10 = 2600, flagged estimated
+  assert.equal(r.lines[2].lineCostSatang, 2600);
+  assert.equal(r.lines[2].isEstimated, true);
+  assert.equal(r.totalCostSatang, 27600);
+});

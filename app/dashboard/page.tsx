@@ -24,6 +24,7 @@ import {
   CustomerServiceRecord,
   Medications,
   ShiftRecord,
+  StockLayer,
   MedicationCategory,
   MEDICATION_CATEGORIES,
   MEDICATION_CATEGORY_CONFIG,
@@ -35,7 +36,7 @@ import {
   getServicePricingBreakdown,
 } from "../../lib/conflictEngine";
 import { getStockSummaryAction, type StockSummaryData } from "../actions/stockActions";
-import { estimateFifoCost, formatOnHand } from "../../lib/stock";
+import { estimateServiceUsageCosts, formatOnHand } from "../../lib/stock";
 import {
   getServices,
   getMedications,
@@ -46,6 +47,43 @@ import {
   getTodayDateStringBangkok,
   isDbSyncDisabled,
 } from "../../lib/storage";
+
+type MedCostMap = Map<string, { cost: number; unit?: string }>;
+
+/** Single source of truth for per-case medication cost (THB) on the dashboard. */
+function computeServiceCostThb(
+  s: CustomerServiceRecord,
+  meds: Medications[],
+  layers: StockLayer[],
+  medCostMap: MedCostMap
+): number {
+  if (s.status === "upcoming" && s.medicationUsages && s.medicationUsages.length > 0) {
+    // D17: upcoming services estimate FIFO cost from current remaining layers
+    return (
+      estimateServiceUsageCosts(
+        s.medicationUsages.map((u) => ({ medicationId: u.medicationId, quantity: u.quantity })),
+        meds,
+        layers
+      ).totalCostSatang / 100
+    );
+  }
+  if (s.medicationCostSatang && s.medicationCostSatang > 0) return s.medicationCostSatang / 100;
+  if (s.medicationUsages && s.medicationUsages.length > 0) {
+    return (
+      calculateMedicationCostSatang(
+        s.medicationUsages.map((u) => ({ quantity: u.quantity, unitCostSatang: u.unitCostSatang }))
+      ) / 100
+    );
+  }
+  let cost = 0;
+  (s.medications || []).forEach((medName) => {
+    const rawKey = medName.trim().toLowerCase();
+    const cleanKey = medName.replace(/\s*\([^)]*\)$/, "").trim().toLowerCase();
+    const item = medCostMap.get(rawKey) || medCostMap.get(cleanKey);
+    if (item) cost += item.cost;
+  });
+  return cost;
+}
 
 type PeriodType = "month" | "week" | "day";
 
@@ -120,9 +158,10 @@ export default function DashboardPage() {
   const medCostMap = useMemo(() => {
     const map = new Map<string, { cost: number; unit?: string }>();
     masterMedications.forEach((m) => {
-      const priceNum = typeof m.price === "number" ? m.price : parseFloat(String(m.price || "0")) || 0;
+      // Reference unit cost (THB) — never the legacy selling price
+      const unitCostThb = calculateUnitCostSatang(undefined, m.packSize ?? m.size, m.refCostPerPackSatang) / 100;
       map.set(m.name.trim().toLowerCase(), {
-        cost: priceNum,
+        cost: unitCostThb,
         unit: m.unit,
       });
     });
@@ -235,38 +274,7 @@ export default function DashboardPage() {
       serviceRevenue += pricing.netRevenue;
 
       // 2. Cost calculation
-      let caseCost = 0;
-      if (s.status === "upcoming" && s.medicationUsages && s.medicationUsages.length > 0) {
-        // D17: Upcoming service estimates FIFO cost from current remaining layers
-        const satang = s.medicationUsages.reduce((sum, u) => {
-          const med = masterMedications.find((m) => m.id === u.medicationId);
-          const refUnitCost = med
-            ? calculateUnitCostSatang(med.price, med.packSize ?? med.size, med.refCostPerPackSatang)
-            : u.unitCostSatang || 0;
-          const layersForMed = stockLayers.filter((l) => l.medicationId === u.medicationId);
-          return sum + estimateFifoCost(layersForMed, u.quantity, refUnitCost).costSatang;
-        }, 0);
-        caseCost = satang / 100;
-      } else if (s.medicationCostSatang && s.medicationCostSatang > 0) {
-        caseCost = s.medicationCostSatang / 100;
-      } else if (s.medicationUsages && s.medicationUsages.length > 0) {
-        const satang = calculateMedicationCostSatang(
-          s.medicationUsages.map((u) => ({
-            quantity: u.quantity,
-            unitCostSatang: u.unitCostSatang,
-          }))
-        );
-        caseCost = satang / 100;
-      } else if (s.medications && s.medications.length > 0) {
-        s.medications.forEach((medName) => {
-          const rawKey = medName.trim().toLowerCase();
-          const cleanKey = medName.replace(/\s*\([^)]*\)$/, "").trim().toLowerCase();
-          const item = medCostMap.get(rawKey) || medCostMap.get(cleanKey);
-          if (item) {
-            caseCost += item.cost;
-          }
-        });
-      }
+      const caseCost = computeServiceCostThb(s, masterMedications, stockLayers, medCostMap);
       totalCost += caseCost;
     });
 
@@ -782,25 +790,7 @@ export default function DashboardPage() {
               {periodServices.map((srv) => {
                 const pricing = getServicePricingBreakdown(srv);
                 const srvPrice = pricing.netRevenue;
-                let srvCost = 0;
-                if (srv.medicationCostSatang && srv.medicationCostSatang > 0) {
-                  srvCost = srv.medicationCostSatang / 100;
-                } else if (srv.medicationUsages && srv.medicationUsages.length > 0) {
-                  srvCost =
-                    calculateMedicationCostSatang(
-                      srv.medicationUsages.map((u) => ({
-                        quantity: u.quantity,
-                        unitCostSatang: u.unitCostSatang,
-                      }))
-                    ) / 100;
-                } else if (srv.medications && srv.medications.length > 0) {
-                  srv.medications.forEach((m) => {
-                    const rawKey = m.trim().toLowerCase();
-                    const cleanKey = m.replace(/\s*\([^)]*\)$/, "").trim().toLowerCase();
-                    const found = medCostMap.get(rawKey) || medCostMap.get(cleanKey);
-                    if (found) srvCost += found.cost;
-                  });
-                }
+                const srvCost = computeServiceCostThb(srv, masterMedications, getStockLayers(), medCostMap);
                 const srvProfit = srvPrice - srvCost;
 
                 return (

@@ -6,6 +6,23 @@ import { Medications, MedicationCategory, ActionResult, resolveMedicationCategor
 const isMissingCategoryColumn = (err: { message?: string } | null) =>
   Boolean(err?.message && /category/i.test(err.message));
 
+const isNumericOnlyLabel = (v?: string) => {
+  const t = String(v ?? "").trim();
+  return t !== "" && /^[0-9.,]+$/.test(t);
+};
+
+async function findDuplicateName(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  name: string,
+  excludeId?: string
+): Promise<{ name: string; isArchived: boolean } | null> {
+  const { data } = await supabase.from("medications").select("id, name, is_archived").ilike("name", name.trim());
+  const hit = (data || []).find(
+    (r: any) => r.id !== excludeId && String(r.name).trim().toLowerCase() === name.trim().toLowerCase()
+  );
+  return hit ? { name: hit.name, isArchived: Boolean(hit.is_archived) } : null;
+}
+
 function mapRowToMedication(row: any): Medications {
   return {
     id: row.id,
@@ -83,6 +100,26 @@ export async function createMedicationAction(data: {
 }): Promise<ActionResult<Medications>> {
   try {
     const supabase = await createClient();
+
+    if (isNumericOnlyLabel(data.unit) || isNumericOnlyLabel(data.packUnit)) {
+      return {
+        success: false,
+        error: { code: "INVALID_UNIT_LABEL", message: "หน่วยนับต้องเป็นข้อความ เช่น ขวด, เข็ม (ห้ามเป็นตัวเลขล้วน)" },
+      };
+    }
+    const dup = await findDuplicateName(supabase, data.name);
+    if (dup && !dup.isArchived) {
+      return {
+        success: false,
+        error: { code: "DUPLICATE_MEDICATION_NAME", message: "มีตัวยาชื่อนี้อยู่ในคลังแล้ว กรุณาแก้ไขจากรายการเดิมแทนการสร้างใหม่" },
+      };
+    }
+    if (dup && dup.isArchived) {
+      return {
+        success: false,
+        error: { code: "DUPLICATE_MEDICATION_NAME", message: "มีตัวยาชื่อนี้ในรายการเก็บถาวรอยู่แล้ว กรุณานำกลับมาใช้งานจากตัวกรอง \"เก็บถาวร\"" },
+      };
+    }
 
     const priceNum = data.price !== undefined && data.price !== "" ? Number(data.price) : 0;
     const parsedPackSize =
@@ -169,6 +206,22 @@ export async function updateMedicationAction(
 ): Promise<ActionResult<Medications>> {
   try {
     const supabase = await createClient();
+
+    if (isNumericOnlyLabel(data.unit) || isNumericOnlyLabel(data.packUnit)) {
+      return {
+        success: false,
+        error: { code: "INVALID_UNIT_LABEL", message: "หน่วยนับต้องเป็นข้อความ เช่น ขวด, เข็ม (ห้ามเป็นตัวเลขล้วน)" },
+      };
+    }
+    if (data.name !== undefined && data.isArchived !== true) {
+      const dup = await findDuplicateName(supabase, data.name, id);
+      if (dup && !dup.isArchived) {
+        return {
+          success: false,
+          error: { code: "DUPLICATE_MEDICATION_NAME", message: "มีตัวยาชื่อนี้อยู่ในคลังแล้ว กรุณาแก้ไขจากรายการเดิมแทนการสร้างใหม่" },
+        };
+      }
+    }
 
     const updatePayload: Record<string, any> = {
       updated_at: new Date().toISOString(),

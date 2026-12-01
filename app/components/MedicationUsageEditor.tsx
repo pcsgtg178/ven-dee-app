@@ -10,10 +10,8 @@ import {
 } from "../../types/vendee";
 import {
   calculateMedicationCostSatang,
-  calculateMedicationLineCostSatang,
-  calculateUnitCostSatang,
 } from "../../lib/conflictEngine";
-import { estimateFifoCost } from "../../lib/stock";
+import { estimateServiceUsageCosts } from "../../lib/stock";
 import { getStockLayers } from "../../lib/storage";
 
 /** Editable row (string quantity for free typing). `snapshot` keeps historical unit cost when editing. */
@@ -33,30 +31,46 @@ export function usageRowsFromLines(lines?: MedicationUsageLine[]): MedicationUsa
   }));
 }
 
-/** Convert editable rows into persisted usage lines (snapshotting name/unit/unit cost). */
-export function buildUsageLines(rows: MedicationUsageRow[], masterMeds: Medications[]): MedicationUsageLine[] {
-  const lines: MedicationUsageLine[] = [];
-  for (const row of rows) {
-    const quantity = parseFloat(row.quantity);
-    if (!row.medicationId || !Number.isFinite(quantity) || quantity <= 0) continue;
+export interface BuildUsageOptions {
+  /** Keep historical snapshot cost for unchanged rows (completed + stock already consumed). */
+  preserveSnapshot?: boolean;
+}
 
+/** Convert editable rows into persisted usage lines. Costs come from FIFO layers / reference cost, never the legacy selling price. */
+export function buildUsageLines(
+  rows: MedicationUsageRow[],
+  masterMeds: Medications[],
+  options: BuildUsageOptions = {}
+): MedicationUsageLine[] {
+  const valid = rows.filter((row) => {
+    const q = parseFloat(row.quantity);
+    if (!row.medicationId || !Number.isFinite(q) || q <= 0) return false;
     const med = masterMeds.find((m) => m.id === row.medicationId);
     const snap = row.snapshot && row.snapshot.medicationId === row.medicationId ? row.snapshot : undefined;
+    return Boolean(snap?.name ?? med?.name);
+  });
+  const costs = estimateServiceUsageCosts(
+    valid.map((r) => ({ medicationId: r.medicationId, quantity: parseFloat(r.quantity) })),
+    masterMeds,
+    getStockLayers()
+  );
 
-    const name = snap?.name ?? med?.name;
-    if (!name) continue;
-    const unitCostSatang = snap?.unitCostSatang ?? calculateUnitCostSatang(med?.price, med?.size);
-    lines.push({
+  return valid.map((row, i) => {
+    const quantity = parseFloat(row.quantity);
+    const med = masterMeds.find((m) => m.id === row.medicationId);
+    const snap = row.snapshot && row.snapshot.medicationId === row.medicationId ? row.snapshot : undefined;
+    const keepSnap = Boolean(options.preserveSnapshot && snap && snap.quantity === quantity);
+    const unitCostSatang = keepSnap ? snap!.unitCostSatang : costs.lines[i].unitCostSatang;
+    return {
       medicationId: row.medicationId,
-      name,
+      name: (snap?.name ?? med?.name) as string,
       category: snap?.category ?? (med ? resolveMedicationCategory(med.name, med.category) : undefined),
       quantity,
       unit: snap?.unit ?? med?.unit ?? "",
       unitCostSatang,
-      lineCostSatang: calculateMedicationLineCostSatang(quantity, unitCostSatang),
-    });
-  }
-  return lines;
+      lineCostSatang: keepSnap ? snap!.lineCostSatang : costs.lines[i].lineCostSatang,
+    };
+  });
 }
 
 interface Props {
@@ -66,14 +80,22 @@ interface Props {
   onOpenManager: () => void;
   /** Free-text medication names from legacy records without usage lines */
   legacyNames?: string[];
+  /** Keep stored snapshot costs for unchanged rows (completed services with stock consumed) */
+  preserveSnapshot?: boolean;
 }
 
 const fmtBaht = (satang: number) =>
   `฿${(satang / 100).toLocaleString("th-TH", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
 
-export default function MedicationUsageEditor({ rows, onChange, masterMeds, onOpenManager, legacyNames }: Props) {
-  const lines = buildUsageLines(rows, masterMeds);
+export default function MedicationUsageEditor({ rows, onChange, masterMeds, onOpenManager, legacyNames, preserveSnapshot }: Props) {
+  const lines = buildUsageLines(rows, masterMeds, { preserveSnapshot });
   const totalSatang = calculateMedicationCostSatang(lines);
+  const estimates = estimateServiceUsageCosts(
+    rows.map((r) => ({ medicationId: r.medicationId, quantity: parseFloat(r.quantity) })),
+    masterMeds,
+    getStockLayers()
+  );
+
 
   const sortedMasterMeds = useMemo(() => {
     return [...masterMeds]
@@ -132,13 +154,10 @@ export default function MedicationUsageEditor({ rows, onChange, masterMeds, onOp
           const snap = row.snapshot && row.snapshot.medicationId === row.medicationId ? row.snapshot : undefined;
           const unit = snap?.unit ?? med?.unit ?? "";
           const qty = parseFloat(row.quantity);
-          const refUnitCost = calculateUnitCostSatang(med?.price, med?.packSize ?? med?.size, med?.refCostPerPackSatang);
-          const fifoPreview =
-            med && Number.isFinite(qty) && qty > 0 && !snap
-              ? estimateFifoCost(getStockLayers(med.id), qty, refUnitCost)
-              : null;
-          const unitCost = snap?.unitCostSatang ?? fifoPreview?.unitCostSatang ?? refUnitCost;
-          const lineCost = fifoPreview ? fifoPreview.costSatang : calculateMedicationLineCostSatang(qty, unitCost);
+          const keepSnap = Boolean(preserveSnapshot && snap && snap.quantity === qty);
+          const est = estimates.lines[idx];
+          const lineCost = keepSnap ? snap!.lineCostSatang ?? 0 : est.lineCostSatang;
+          const isEstimatedLine = !keepSnap && est.isEstimated;
           const onHand = med ? Number(med.stockOnHand ?? 0) : null;
           const isOverStock = onHand !== null && Number.isFinite(qty) && qty > onHand;
           const hasMedOption = sortedMasterMeds.some((m) => m.id === row.medicationId);
@@ -189,7 +208,7 @@ export default function MedicationUsageEditor({ rows, onChange, masterMeds, onOp
                 <span className="text-xs font-semibold text-ds-text-secondary">{unit || "หน่วย"}</span>
                 <span className="ml-auto text-xs font-bold text-ds-text">
                   {lineCost > 0 ? fmtBaht(lineCost) : "—"}
-                  {fifoPreview?.isEstimated && lineCost > 0 && (
+                  {isEstimatedLine && lineCost > 0 && (
                     <span className="ml-1 text-[10px] font-normal text-ds-warning">(ประมาณ)</span>
                   )}
                 </span>

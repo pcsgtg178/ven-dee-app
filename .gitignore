@@ -44,3 +44,5 @@ next-env.d.ts
 /test-results/
 /playwright-report/
 /.ui-verify/
+__pycache__/
+*.pyc

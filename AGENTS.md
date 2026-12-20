@@ -46,4 +46,9 @@ Single-user personal companion PWA (Thai UI) for an emergency room (ER) nurse to
   - `medication-stock-domain` — [SKILL.md](./.agents/skills/medication-stock-domain/SKILL.md): append-only ledger, FIFO stock layers, RPCs, negative stock, auto-complete, archiving.
   - `calendar-export-domain` — [SKILL.md](./.agents/skills/calendar-export-domain/SKILL.md): RFC 5545 `.ics` export, WebCal live feed, `VTIMEZONE`, `VALARM`, feed tokens, privacy guard.
   - `ui-design-system` — [SKILL.md](./.agents/skills/ui-design-system/SKILL.md): Tailwind v4 `--ds-*` tokens, Light/Modern Minimal Dark themes, FullCalendar Monarch, mobile PWA ergonomics (points to [DESIGN.md](./DESIGN.md)).
+- **Feature Verification Skills & Tooling**:
+  - `dev-preview-env` — [SKILL.md](./.agents/skills/dev-preview-env/SKILL.md): Next.js preview server startup + current-month `Asia/Bangkok` `localStorage` seed generator (isolated default or live Supabase mode).
+  - `ui-visual-verify` — [SKILL.md](./.agents/skills/ui-visual-verify/SKILL.md): Playwright 4-gate smoke/capture (`iPhone 15` `390×844` & `iPhone 17 Pro Max` `440×956`) + Chrome DevTools MCP / browser subagent interactive checks.
+  - `feature-verify-loop` — [SKILL.md](./.agents/skills/feature-verify-loop/SKILL.md): closed-loop orchestrator (Test/Lint → Preview → Visual Verify → Fix & Re-verify, max 3 rounds; screenshots stored in Antigravity artifacts only).
+  - Workspace Plugin: [`.agents/plugins/ven-dee-devtools/`](./.agents/plugins/ven-dee-devtools/mcp_config.json) (`chrome-devtools-mcp`).
 - **Open work**: [docs/BACKLOG.md](./docs/BACKLOG.md) (completed phases and legacy Express specs live in `docs/archive/` — do NOT treat archived docs as active rules).

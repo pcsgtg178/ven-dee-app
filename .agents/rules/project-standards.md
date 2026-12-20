@@ -71,3 +71,6 @@ Load only the skill matching your task:
 - `medication-stock-domain` — Append-only `stock_movements`, FIFO `stock_layers`, stock RPCs, negative stock, auto-complete, archiving (`lib/stock.ts`).
 - `calendar-export-domain` — RFC 5545 `.ics` export, WebCal live feed, `VTIMEZONE`, `VALARM`, feed token security (`lib/calendar/icsGenerator.ts`).
 - `ui-design-system` — Tailwind v4 `--ds-*` tokens, Light/Modern Minimal Dark themes, FullCalendar Monarch, mobile PWA ergonomics (`DESIGN.md`, `app/globals.css`).
+- `dev-preview-env` — Safe Next.js preview server startup and dynamic `Asia/Bangkok` seed injection (isolated default, optional live Supabase).
+- `ui-visual-verify` — Playwright 4-gate smoke/screenshot capture (`iPhone 15` `390×844` & `iPhone 17 Pro Max` `440×956`) + Chrome DevTools MCP / browser subagent interactive checks.
+- `feature-verify-loop` — Closed-loop verification orchestrator (max 3 fix/re-verify rounds; evidence stored in artifacts only).

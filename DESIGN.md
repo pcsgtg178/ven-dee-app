@@ -1,20 +1,75 @@
 ---
 name: VenDee Care
-description: Mobile-first PWA for nurses to log shifts, swap/sell shifts and manage customer services. Clean, warm, healthcare feel (green + sea blue), Thai-language UI, light + dark themes.
+description: Mobile-first PWA for an ER nurse to log shifts, swap/transfer/sell shifts, manage homecare customer services and FIFO medication stock. Calm Minimal Light + Modern Minimal Dark themes, Thai-language UI.
 colors:
-  # --- Surfaces (light) ---
+  # --- Calm Minimal Light (--ds-color-*, Tailwind @theme inline --color-ds-*) ---
+  ds-light:
+    background: "#F8FAF6"
+    surface: "#FFFFFF"
+    surface-elevated: "#F3F6F2"
+    surface-variant: "#EBEFEA"
+    border: "#DCE3DA"
+    divider: "#E6ECE4"
+    primary: "#15803D"
+    primary-hover: "#166534"
+    primary-pressed: "#14532D"
+    primary-container: "#DCFCE7"
+    on-primary: "#FFFFFF"
+    text-primary: "#0F172A"
+    text-secondary: "#475569"
+    text-tertiary: "#64748B"
+    text-disabled: "#94A3B8"
+    success: "#15803D"
+    success-container: "#DCFCE7"
+    warning: "#B45309"
+    warning-container: "#FEF3C7"
+    error: "#B91C1C"
+    error-container: "#FEE2E2"
+    info: "#0369A1"
+    info-container: "#E0F2FE"
+    icon-primary: "#334155"
+    icon-secondary: "#64748B"
+    icon-disabled: "#94A3B8"
+    overlay: "rgb(15 23 42 / 48%)"
+  # --- Modern Minimal Dark (.dark --ds-color-*) ---
+  ds-dark:
+    background: "#101114"
+    surface: "#1A1B20"
+    surface-elevated: "#22242A"
+    surface-variant: "#282930"
+    border: "#303139"
+    divider: "#292A30"
+    primary: "#A78BFA"
+    primary-hover: "#B9A5FC"
+    primary-pressed: "#8B6DE0"
+    primary-container: "#30234B"
+    on-primary: "#171020"
+    text-primary: "#F1F1F3"
+    text-secondary: "#A1A1AA"
+    text-tertiary: "#777881"
+    text-disabled: "#62636D"
+    success: "#6EBA99"
+    success-container: "#1C3029"
+    warning: "#D6A45F"
+    warning-container: "#352819"
+    error: "#E47782"
+    error-container: "#3A2027"
+    info: "#79B8D9"
+    info-container: "#1D2D39"
+    icon-primary: "#D4D4D8"
+    icon-secondary: "#A1A1AA"
+    icon-disabled: "#62636D"
+    overlay: "rgb(0 0 0 / 50%)"
+  # --- Legacy Tailwind @theme aliases (still registered in globals.css) ---
   app-bg: "#F8FAF6"
   card-bg: "#FFFFFF"
   surface-subtle: "#EEF4EC"
-  # --- Brand: Primary (health green / customer service) ---
   primary-light: "#DCFCE7"
   primary: "#16A34A"
   primary-dark: "#14532D"
-  # --- Brand: Secondary (sea blue / shifts & medical) ---
   secondary-light: "#E0F2FE"
   secondary: "#0284C7"
   secondary-dark: "#0369A1"
-  # --- Text ---
   text-main: "#0F172A"
   text-muted: "#64748B"
   # --- Shift categories ---
@@ -27,20 +82,11 @@ colors:
   shift-green: "#059669"   # emerald-600 (Refer R1/R2)
   shift-purple: "#9333EA"  # purple-600 (CTM/CTA, clinic)
   shift-gray: "#4B5563"    # gray-600 (Off)
-  # --- Semantic / event ---
   personal-event: "#F43F5E" # rose-500
-  warning: "#F59E0B"        # amber (swapped out, unpaid)
-  success: "#059669"        # emerald (sold, paid)
-  danger: "#EF4444"
-  # --- Dark theme ---
-  dark-background: "#090D16"
-  dark-foreground: "#F1F5F9"
-  dark-card: "#18181B"      # zinc-900
-  dark-border: "#27272A"    # zinc-800
-  dark-text-muted: "#A1A1AA" # zinc-400
-  # --- Calendar (FullCalendar; always white for badge contrast) ---
+  # --- Calendar (FullCalendar Monarch; permanently white for badge contrast) ---
   calendar-bg: "#FFFFFF"
   calendar-border: "#E2E8F0"
+  calendar-strong-border: "#CBD5E1"
   calendar-header-text: "#334155"
   calendar-other-month: "#94A3B8"
   calendar-button-bg: "#F1F5F9"
@@ -63,6 +109,7 @@ rounded:
   sm: 8px     # rounded-lg, icon buttons, inline actions
   md: 12px    # rounded-xl, badges, inner info boxes, inputs
   lg: 16px    # rounded-2xl, cards
+  xl: 24px    # rounded-3xl, profile banners & sheets
   full: 9999px # pills, calendar buttons
 spacing:
   base: 4px
@@ -78,176 +125,138 @@ spacing:
   stripe-width: 6px      # w-1.5 left color stripe
   tap-target-min: 44px
 elevation:
-  card: "shadow-xs"
-  card-hover: "shadow-md"
-  button: "shadow-2xs"
-  badge: "shadow-xs"
+  ds-card-light: "0 2px 8px rgb(15 23 42 / 5%)"
+  ds-popover-light: "0 8px 24px rgb(15 23 42 / 14%)"
+  ds-card-dark: "0 2px 8px rgb(0 0 0 / 16%)"
+  ds-popover-dark: "0 8px 24px rgb(0 0 0 / 28%)"
 motion:
   transition-default: "all 150ms ease-in-out"
   press: "active:scale-95"
   sync-beam: "1.5s cubic-bezier(0.4, 0, 0.2, 1) infinite"
 layout:
   safe-area: ["pt-safe", "pb-safe", "pl-safe", "pr-safe"]  # env(safe-area-inset-*)
-  viewport: "device-width, initial-scale 1, no user scaling, viewport-fit cover"
-  theme-color: { light: "#FFFFFF", dark: "#090D16" }
-components:
-  card:
-    backgroundColor: "{colors.card-bg}"
-    border: "1px solid {colors.surface-subtle}"
-    rounded: "{rounded.lg}"
-    padding: "{spacing.card-padding}"
-    shadow: "{elevation.card}"
-    hoverShadow: "{elevation.card-hover}"
-    dark: { backgroundColor: "{colors.dark-card}", border: "1px solid {colors.dark-border}" }
-  card-stripe:
-    position: "absolute left/top/bottom 0"
-    width: "{spacing.stripe-width}"
-  shift-code-pill:
-    height: 44px
-    minWidth: 48px
-    rounded: "{rounded.md}"
-    textColor: "#FFFFFF"
-    typography: "{typography.scale.code-pill}"
-  badge:
-    rounded: "{rounded.md}"
-    padding: "4px 10px"
-    typography: "{typography.scale.small}"
-  chip:
-    rounded: "{rounded.sm}"
-    padding: "2px 6px"
-    typography: "{typography.scale.micro}"
-  icon-button:
-    rounded: "{rounded.sm}"
-    padding: 6px
-    iconSize: 16px
-    textColor: "{colors.text-muted}"
-    hover: "tinted -50 background + semantic icon color"
-    press: "scale 0.95"
-  action-button-primary:
-    backgroundColor: "{colors.success}"
-    hover: "#047857"
-    textColor: "#FFFFFF"
-    rounded: "{rounded.md}"
-    padding: "6px 10px"
-  input:
-    minHeight: 44px
-    fontSize: 16px   # mobile, prevents iOS auto-zoom
-  calendar-button:
-    rounded: "{rounded.full}"
-    padding: "0.3rem 0.65rem"
-    backgroundColor: "{colors.calendar-button-bg}"
-    activeBackgroundColor: "{colors.secondary}"
+  viewport: "device-width, initial-scale 1, maximum-scale 1, no user scaling, viewport-fit cover, interactiveWidget resizes-content"
+  theme-color: { light: "#FFFFFF", dark: "#101114" }
 ---
 
 # VenDee Care — Design System
 
-Source of truth for visual tokens. Extracted from [`app/globals.css`](app/globals.css) (`@theme`), [`tailwind.config.ts`](tailwind.config.ts), [`types/vendee.ts`](types/vendee.ts) and the components in `app/components/`.
+Canonical visual specification synced with [`app/globals.css`](app/globals.css), [`app/layout.tsx`](app/layout.tsx), [`types/vendee.ts`](types/vendee.ts), and `app/components/`.
 
 ## 1. Principles
 
-- **Mobile-first PWA**: touch targets ≥ 44px, safe-area padding, no tap highlight, no 300ms delay (`touch-action: manipulation`), inputs ≥ 16px on mobile.
-- **Warm & clean healthcare**: off-white-green canvas, green for *customer service*, sea-blue for *shifts/medical*.
-- **Color encodes meaning**: shift category and activity type are always identifiable by a left color stripe + badge color.
-- **Calendar is always white**: FullCalendar ignores dark mode to keep shift badges high-contrast.
-- **Dark mode** via `.dark` class on `<html>` (`@custom-variant dark`), persisted in `localStorage` key `vendee_theme`, falling back to `prefers-color-scheme`.
+- **Neutral surfaces first; color encodes meaning**: Both themes rely on calm, neutral surfaces so shift category badges and semantic states stand out cleanly without visual clutter.
+- **Dual-theme `--ds-*` tokens**:
+  - **Light (`:root`) — Calm Minimal Light**: off-white-green canvas (`#F8FAF6`), crisp white cards, healthcare green primary (`#15803D`).
+  - **Dark (`.dark`) — Modern Minimal Dark**: deep neutral charcoal canvas (`#101114`), layered surfaces (`#1A1B20` / `#22242A` / `#282930`), muted purple primary (`#A78BFA`), toned-down semantic accents.
+  - Controlled via `.dark` class on `<html>` (`@custom-variant dark`), persisted under `localStorage` key `vendee_theme` (`light` | `dark` | `system`).
+- **Mobile-first iOS PWA**: touch targets ≥ 44px, safe-area padding, no tap highlight, `touch-action: manipulation`, inputs ≥ 16px on ≤ 768px (prevents iOS Safari auto-zoom), scrollable modals with `max-h`.
+- **Calendar is permanently white**: FullCalendar Monarch ignores dark mode so shift badges stay high-contrast in both themes.
 
-## 2. Color
+## 2. Color Tokens (`@theme inline` in `app/globals.css`)
 
-### Core palette (registered in Tailwind `@theme`)
+Prefer `ds-*` utility classes (`bg-ds-surface`, `text-ds-text-secondary`, `border-ds-border`, `shadow-ds-card`, etc.) for all new and updated UI.
 
-| Token | Light | Use |
-|---|---|---|
-| `app-bg` | `#F8FAF6` | Page background |
-| `card-bg` | `#FFFFFF` | Cards, modals |
-| `surface-subtle` | `#EEF4EC` | Card borders, chips, muted fills |
-| `primary` / `-light` / `-dark` | `#16A34A` / `#DCFCE7` / `#14532D` | Customer services, positive CTAs |
-| `secondary` / `-light` / `-dark` | `#0284C7` / `#E0F2FE` / `#0369A1` | Shifts, links, active states, swap |
-| `text-main` | `#0F172A` | Primary text |
-| `text-muted` | `#64748B` | Secondary text, icons |
+| Utility Token | Light (Calm Minimal) | Dark (Modern Minimal) | Use |
+| --- | --- | --- | --- |
+| `ds-bg` | `#F8FAF6` | `#101114` | Page background |
+| `ds-surface` | `#FFFFFF` | `#1A1B20` | Primary cards, modals |
+| `ds-surface-elevated` | `#F3F6F2` | `#22242A` | Nested panels, elevated pills |
+| `ds-surface-variant` | `#EBEFEA` | `#282930` | Neutral badges, segmented tab tracks, hover fills |
+| `ds-border` | `#DCE3DA` | `#303139` | Card/input borders |
+| `ds-divider` | `#E6ECE4` | `#292A30` | Hairline separators |
+| `ds-primary` | `#15803D` | `#A78BFA` | Primary CTAs, active tabs, focus ring |
+| `ds-primary-hover` | `#166534` | `#B9A5FC` | Primary hover |
+| `ds-primary-pressed` | `#14532D` | `#8B6DE0` | Primary active/pressed |
+| `ds-primary-container` | `#DCFCE7` | `#30234B` | Soft primary tint surface |
+| `ds-on-primary` | `#FFFFFF` | `#171020` | Text/icon on `ds-primary` |
+| `ds-text` | `#0F172A` | `#F1F1F3` | Primary text |
+| `ds-text-secondary` | `#475569` | `#A1A1AA` | Supporting text |
+| `ds-text-tertiary` | `#64748B` | `#777881` | Meta/tertiary text |
+| `ds-text-disabled` | `#94A3B8` | `#62636D` | Disabled text |
+| `ds-success` / `-container` | `#15803D` / `#DCFCE7` | `#6EBA99` / `#1C3029` | Completed, paid, positive |
+| `ds-warning` / `-container` | `#B45309` / `#FEF3C7` | `#D6A45F` / `#352819` | Pending, retroactive alert, low stock |
+| `ds-error` / `-container` | `#B91C1C` / `#FEE2E2` | `#E47782` / `#3A2027` | Destructive, conflict, discount tag |
+| `ds-info` / `-container` | `#0369A1` / `#E0F2FE` | `#79B8D9` / `#1D2D39` | Info, swap/highlight |
+| `ds-icon-primary` / `-secondary` / `-disabled` | `#334155` / `#64748B` / `#94A3B8` | `#D4D4D8` / `#A1A1AA` / `#62636D` | Icon states |
+| `ds-overlay` | `rgb(15 23 42 / 48%)` | `rgb(0 0 0 / 50%)` | Modal backdrop |
 
-### Shift category tokens
+### Shift Category & Type Tokens (`types/vendee.ts`)
 
-| Category | Stripe | Code pill | Meaning |
-|---|---|---|---|
-| default / black | `bg-secondary` | `shift-black` `#1E293B` (dark: slate-100 on slate-900) | Regular shifts (morning/afternoon/night) |
-| red | `shift-red` `#EF4444` | `shift-red` + white | OT / red shift (badge `#FEE2E2`, text `#B91C1C`) |
-| green | `emerald-600` | `emerald-600` + white | Refer R1/R2 (sellable) |
-| purple | `purple-600` | `purple-600` + white | CTM / CTA |
-| gray | `gray-500/600` | `gray-600` + white | Off |
+| Category | Code Pill / Badge | Meaning |
+| --- | --- | --- |
+| `black` (เวรดำ) | `shift-black` `#1E293B` + white (dark: `slate-100` on `slate-900`) | Mandatory regular shifts |
+| `red` (เวรแดง OT) | `shift-red-badge` `#FEE2E2`, text `#B91C1C`, border `#EF4444` (dark: `rose-950/80`, `rose-200`, `rose-400`) | Overtime / extra shifts |
+| `green` (เวร R) | `emerald-600` + white | Refer R1/R2 (24h standby) |
+| `purple` (เวร CT) | `purple-600` + white | CT Scan slots (CTM/CTA) |
+| `gray` (เวรออฟ) | `gray-600` + white | Off / holiday |
 
-### Activity-type accents
+### Neutral Badge Policy (`types/vendee.ts`)
 
-| Type | Accent | Badge |
-|---|---|---|
-| Customer service | `primary` | `emerald-100/800` |
-| Clinic work | `purple-600` | `purple-100/800` |
-| Personal event | `rose-500` | `rose-100/800` |
-| Swapped (info box) | `sky-50 / sky-200` | text `sky-900` |
-| Sold (info box) | `emerald-50 / emerald-200` | text `emerald-900` |
-| Swapped-out warning | `amber-50 / amber-200` | text `amber-900` |
+- `SERVICE_CONFIG` (ฉีดยา, ทำแผล, ปรึกษา, วัดสัญญาณชีพ, บริการอื่น) and `MEDICATION_CATEGORY_CONFIG` (Botox, Meso, Vitamin, MesoFat, Filler, อื่นๆ) share the neutral badge class:
+  `bg-ds-surface-variant text-ds-text-secondary border border-ds-border/60`
+- `RELATIONSHIP_CONFIG` retains subtle pastel/dark hue pills (`pink`, `purple`, `indigo`, `sky`, `rose`, `slate`).
 
-Tag badge pattern (service type, medication category, relationship): `bg-{hue}-100 text-{hue}-800 dark:bg-{hue}-950/60 dark:text-{hue}-300`.
-Hues: emerald, amber, sky, purple, violet, rose, pink, indigo, slate.
+### Calendar (FullCalendar Monarch, permanently white)
 
-### Dark theme
-
-| Token | Value |
-|---|---|
-| Background | `#090D16` |
-| Foreground | `#F1F5F9` |
-| Card | `zinc-900` `#18181B` |
-| Card border | `zinc-800` `#27272A` |
-| Muted text | `zinc-400` `#A1A1AA` |
-| Strong text | `#FFFFFF` |
-| Tinted surfaces | `{hue}-950` at 30–60% opacity |
-
-### Calendar (FullCalendar Monarch, blue palette)
-
-`--fc-monarch-primary: #0284C7` · hover `#0369A1` · down `#075985` · background `#FFFFFF` · border `#E2E8F0` · strong border `#CBD5E1` · muted `#F1F5F9` · highlight `rgba(2,132,199,.08)`.
+`--fc-monarch-primary: #0284C7` · hover `#0369A1` · down `#075985` · background `#FFFFFF` · foreground `#0F172A` · border `#E2E8F0` · strong border `#CBD5E1` · muted `#F1F5F9` · highlight `rgba(2, 132, 199, 0.08)` · selected `#0284C7`.
 
 ## 3. Typography
 
-- **Family**: system UI stack (no web font) — good Thai fallback and zero load cost.
-- **Weights**: heavy use of 700 (titles, badges), 900 for shift code, 600 for tags, 500 for meta.
-- **Scale**: 10 / 11 / 12 / 14 / 16 / 20–24 px (see front matter).
-- Line height: `leading-snug` on card titles.
+- **Family**: system UI stack (zero webfont load, strong Thai fallback).
+- **Weights**: `700` titles/badges, `900` shift code pill, `600` tags, `500` meta.
+- **Scale**: `10 / 11 / 12 / 14 / 16 / 20–24 px`.
+- Line height: `leading-snug` on card titles; `-webkit-font-smoothing: antialiased`.
 
-## 4. Shape, spacing, elevation
+## 4. Shape, Spacing & Elevation
 
-- **Radius**: cards `16px`, badges/inner boxes/inputs `12px`, icon buttons `8px`, calendar events `6px`, pills `9999px`.
-- **Spacing**: Tailwind 4px grid; card padding `14px`; content indented `pl-2` next to the `6px` stripe; gaps mostly `4–12px`.
-- **Elevation**: flat by default (`shadow-xs`), `shadow-md` on hover; buttons `shadow-2xs`.
+- **Radius**: banners/sheets `24px` (`rounded-3xl`), cards `16px` (`rounded-2xl`), badges/info boxes/inputs `12px` (`rounded-xl`), icon buttons `8px` (`rounded-lg`), calendar events `6px`, pills `9999px`.
+- **Spacing**: Tailwind 4px grid; card padding `14px`–`16px`; content indented `pl-2` next to left color stripe (`w-1` or `w-1.5`).
+- **Elevation**: `shadow-ds-card` for cards, `shadow-ds-popover` for floating sheets/popovers.
 
 ## 5. Motion
 
-- Default transition `all 150ms ease-in-out`.
-- Press feedback `active:scale-95` on buttons.
-- Sync loading beam: `translateX(-100% → 100%)`, 1.5s, `cubic-bezier(.4,0,.2,1)`, infinite (`.animate-sync-beam`).
+- Default transition: `all 150ms ease-in-out`.
+- Press feedback: `active:scale-95`.
+- Sync loading beam: `.animate-sync-beam` (`translateX(-100% → 100%)`, `1.5s`, `cubic-bezier(0.4, 0, 0.2, 1)`, infinite).
 
-## 6. Component recipes
+## 6. Component Recipes
 
-**Activity card**
-```
-relative overflow-hidden rounded-2xl border p-3.5 shadow-xs hover:shadow-md transition-all
-border-surface-subtle bg-card-bg dark:border-zinc-800 dark:bg-zinc-900
-+ <div class="absolute left-0 top-0 bottom-0 w-1.5 {accent}" />
+**Card (`ds-*` tokens)**
+```tsx
+className="relative overflow-hidden rounded-2xl border border-ds-border bg-ds-surface p-4 shadow-ds-card transition-all"
 ```
 
-**Icon button**: `rounded-lg p-1.5 text-text-muted hover:bg-{hue}-50 hover:text-{hue} active:scale-95 transition-all dark:hover:bg-zinc-800`
+**Primary action**
+```tsx
+className="rounded-xl bg-ds-primary px-3.5 py-2 text-xs font-bold text-ds-on-primary shadow-xs hover:bg-ds-primary-hover active:scale-95 transition-all"
+```
 
-**Primary action**: `rounded-xl px-2.5 py-1.5 text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 active:scale-95`; disabled: `bg-slate-200 text-slate-400 opacity-60 cursor-not-allowed` (dark: `bg-zinc-800 text-zinc-500`).
+**Icon button**
+```tsx
+className="rounded-lg p-1.5 text-ds-icon-secondary hover:bg-ds-surface-variant hover:text-ds-text active:scale-95 transition-all"
+```
 
-**Info box** (swap/sale): `rounded-xl p-2.5 text-xs border bg-{hue}-50 border-{hue}-200 dark:bg-{hue}-950/40 dark:border-{hue}-800/80`.
+**Neutral service / medication badge**
+```tsx
+className="inline-flex items-center gap-1 rounded-lg border border-ds-border/60 bg-ds-surface-variant px-2.5 py-1 text-xs font-bold text-ds-text-secondary"
+```
 
-## 7. Accessibility & platform
+**Semantic status chip**
+```tsx
+className="rounded-full bg-ds-success-container px-2.5 py-0.5 text-[10px] font-bold text-ds-success"
+// swap `success` with `warning`, `error`, or `info`
+```
 
-- Min tap target 44px for date/time inputs; 16px input font on ≤768px.
+## 7. Accessibility & Platform
+
+- Global `:focus-visible` ring: `2px solid var(--ds-color-primary)`, `outline-offset: 2px`.
+- `[role="dialog"]` sets `overscroll-behavior: contain`.
+- Min tap target `44px`; date/time inputs forced to `44px` height on iOS Safari; `16px` minimum input font size on `≤ 768px`.
 - Safe-area helpers: `.pt-safe`, `.pb-safe`, `.pl-safe`, `.pr-safe`.
-- Theme colors: light `#FFFFFF`, dark `#090D16`; `lang="th"`.
+- Viewport `themeColor`: light `#FFFFFF`, dark `#101114`; `lang="th"`.
 
-## 8. Known inconsistencies (suggested cleanup)
+## 8. Legacy Notes
 
-- Tokens are duplicated in `tailwind.config.ts` and `@theme` in `globals.css`; Tailwind v4 only needs the latter.
-- Many hard-coded hex values in the `.fc-*` overrides — could map to `calendar-*` variables.
-- Dark surfaces use `zinc-*` while the dark page background is a custom navy `#090D16`, and some text uses `slate-*`; consider dedicated `--color-dark-*` tokens.
-- `emerald-600`, `purple-600`, `gray-600`, `rose-500` are used as brand-level colors but aren't named tokens yet (`shift-green/purple/gray`, `personal-event` proposed above).
+- `@theme` legacy aliases (`app-bg`, `card-bg`, `surface-subtle`, `primary`, `secondary`, `text-main`, `text-muted`) remain in `app/globals.css` for older pages (e.g., loading fallbacks) — migrate them to `ds-*` opportunistically rather than introducing new usages.
+- `nextjs_modern_minimal_dark_design_tokens.md` (the original dark token reference) is archived in [`docs/archive/nextjs_modern_minimal_dark_design_tokens.md`](docs/archive/nextjs_modern_minimal_dark_design_tokens.md).

@@ -1,3 +1,9 @@
+> [!WARNING]
+> **Deprecated — Legacy Express.js Architecture Only**
+> This document describes the retired Express.js multi-user backend (`ven-dee-api`).
+> `ven-dee-app` is now a **single-user Next.js App Router + Supabase** PWA.
+> Do NOT follow this spec for new development — use [`AGENTS.md`](../../../AGENTS.md) and `.agents/`.
+
 # VenDee (เวรดี) - System Architecture & Design Document
 **ระบบบริหารจัดการตารางเวรพยาบาลและการนัดหมายบริการหัตถการ**
 *เอกสารสำหรับการออกแบบและพัฒนาสถาปัตยกรรมระบบ (Backend & Database Architecture)*
